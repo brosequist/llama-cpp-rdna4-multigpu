@@ -1,5 +1,7 @@
 # llama.cpp
 
+> **llama-cpp-rdna4-multigpu**: this repository is ggml-org/llama.cpp plus a few patches for two AMD RDNA4 cards (gfx1201 + gfx1200) on ROCm 10.x. See [PATCHES.md](PATCHES.md) for the patch list, upstream status and build notes.
+
 ![llama.cpp](https://raw.githubusercontent.com/ggml-org/llama-brand/refs/heads/master/logo/svg/cover/llama-cpp/cover-llama-cpp-dark.svg)
 
 <div align="center">
