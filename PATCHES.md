@@ -41,9 +41,27 @@ Old-fork changes that are candidates only if tests show a gap on this hardware:
 ```sh
 docker build -f .devops/rocm.Dockerfile --target server \
   --build-arg ROCM_DOCKER_ARCH='gfx1200;gfx1201' \
-  --build-arg ROCM_VERSION=10.1.0 --build-arg AMDGPU_VERSION=10.1.0 .
+  --build-arg ROCM_VERSION=10.2.0 --build-arg AMDGPU_VERSION=10.2.0 .
 ```
+
+We run ROCm 10.2. Run the binaries on a ROCm runtime of the same version as the build.
 
 ## Validation
 
-Each release is checked on both cards before use: full `test-backend-ops` on each card, `test-llama-archs` for the architectures we run, a replay of real requests against the previous build, and a smoke test of every model. Results for the current base are added here when they are done.
+Each release is checked on both cards before use: full `test-backend-ops` on each card, `test-llama-archs` for the architectures we run, a replay of real requests against the previous build, and a smoke test of every model.
+
+### `aa16847d7` + patches, 2026-12-07 (ROCm 10.1 and 10.2)
+
+Hardware: RX 9070 XT (gfx1201, 16 GB) + RX 9060 XT (gfx1200, 16 GB), `-sm layer`. Compared with the old TurboQuant-based build on the same day.
+
+| Check | Result |
+|---|---|
+| `test-backend-ops`, each card | 23040 / 23041 on both ROCm versions. The one failure is `MUL_MAT(type_a=f16, type_b=f32, m=16, n=2105344, k=32)`, ERR 0.0043 > 0.0005 (extreme shape, not used by our models) |
+| `test-llama-archs` | `qwen4exp` 4/4, `inkling2_loop` 3/3, `inkling2` 3/3 |
+| Qwen4-35B-A3B UD-IQ4_XS, `-ts 1/1`, MTP, replay of 51 real requests | 283 s on ROCm 10.2, 285 s on 10.1 (old build: 331 s); reasoning and tool checks unchanged |
+| Qwen4 decode with MTP (code / prose / long prompt) | 83 / 72 / 70 t/s on 10.2, 80 / 69 / 65 on 10.1 (old build: 75 / 63 / 60) |
+| Qwen4 `llama-bench` pp2048 / tg128 | 2754 / 45.3 on 10.2, 2845 / 45.8 on 10.1 (old build: 2784 / 45.1) |
+| Inkling 2 Mini UD-Q4_K_XL, 262K context, `-ub 128`, DSpark draft (n=3) | code / prose / explanation 60.0 / 39.0 / 46.3 t/s (old build: 47.0 / 31.1 / 37.6); image input works with the draft; 160K-token prompt answered correctly at 312 t/s prefill; VRAM peak 13.8 / 15.1 GB |
+| 16 other models (Gemma 3/4, Mistral 24B, Cohere North MoE on both cards, Qwen 3.8 27B with MTP on both cards, five vision models, two CPU models) | all load and answer, images and OCR correct. Ex-TurboQuant models run with a `q8_0` KV cache and in some cases a shorter context |
+
+Notes: a build for ROCm 10.2 does not run on a ROCm 10.1 runtime ("invalid device"); the HIP runtime and rocBLAS come from the container image, so build and runtime versions must match. Mixed gfx1200 + gfx1201 splits work without the old fork's GEMM fallbacks on both ROCm versions.
