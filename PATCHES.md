@@ -11,7 +11,7 @@ The goal is to carry as few patches as possible. A patch is added only when a te
 | | |
 |---|---|
 | Upstream | ggml-org/llama.cpp `master` |
-| Current base | `aa16847d7` (2026-12-07) |
+| Current base | `122db2b14` (2026-12-23) |
 | Sync | merge `ggml-org/master` into `main` (no force-push) |
 
 ## Patches
@@ -49,6 +49,21 @@ We run ROCm 10.2. Run the binaries on a ROCm runtime of the same version as the 
 ## Validation
 
 Each release is checked on both cards before use: full `test-backend-ops` on each card, `test-llama-archs` for the architectures we run, a replay of real requests against the previous build, and a smoke test of every model.
+
+### `122db2b14` + patches, 2026-12-23 (ROCm 10.2)
+
+Same hardware as below. Adds Muse Glimmer 1.5 support from mainline. Six parallel slots share one unified KV pool.
+
+| Check | Result |
+|---|---|
+| `test-backend-ops`, each card | 25232 / 25232 |
+| Qwen4-35B-A3B UD-IQ4_XS, 320K pool, MTP, replay of 51 real requests | 299 s, 0 errors |
+| Qwen4, 6 parallel agents | 25 t/s each (1 agent: 61); 6 x 50K-token chats read in 140 s, 18/18 facts recalled; tool tasks 24/24 |
+| Muse Glimmer 1.5 30B UD-Q4_K_XL, 786K pool | 1 agent 22 t/s, 6 agents 12 t/s each; 6 x 119K-token chats read in 1626 s, 18/18 facts recalled; tool tasks 24/24 |
+| 16 models | all load and answer, images and OCR correct |
+
+Tested but not carried (open upstream): [#35400](https://github.com/ggml-org/llama.cpp/pull/35400) + [#35190](https://github.com/ggml-org/llama.cpp/pull/35190).
+Muse Glimmer read the 6 x 119K chats in 891 s instead of 1626 s, but wrote slower in them (4.6 vs 6.5 t/s each, one run). Qwen4 with six agents: about +6% total throughput.
 
 ### `aa16847d7` + patches, 2026-12-07 (ROCm 10.1 and 10.2)
 
