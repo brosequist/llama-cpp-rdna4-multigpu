@@ -1887,7 +1887,10 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     const auto & tensor_split = params.tensor_split;
 
     // Place each set of weights once. Extra KV slots reuse the original layer and device.
-    const int n_layer_all = llama_model_n_layer_offload(this);
+    // n_layer_all counts the slots that get their own device entry below (all but the appended
+    // layer_reuse slots); it is not llama_model_n_layer_offload(), which for looped architectures
+    // counts only the layers that hold weights (n_layer_off, the unit of the splits)
+    const int n_layer_all = (int) hparams.n_layer_all - (int) layer_reuse.size();
     const int n_gpu_layers = this->n_gpu_layers();
 
     const bool use_mmap_buffer = true;
