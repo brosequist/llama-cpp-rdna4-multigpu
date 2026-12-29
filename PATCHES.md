@@ -11,14 +11,14 @@ The goal is to carry as few patches as possible. A patch is added only when a te
 | | |
 |---|---|
 | Upstream | ggml-org/llama.cpp `master` |
-| Current base | `122db2b14` (2026-12-23) |
+| Current base | `5b90097e9` (2026-12-28) |
 | Sync | merge `ggml-org/master` into `main` (no force-push) |
 
 ## Patches
 
 | Commit | Change | Upstream status | Why |
 |---|---|---|---|
-| `250f597a8` | llama : split looped models by the layers that hold weights | [#33058](https://github.com/ggml-org/llama.cpp/pull/33058), open (tested on 2 GPUs: [comment](https://github.com/ggml-org/llama.cpp/pull/33058#issuecomment-7495791559)) | Inkling 2 (`inkling2_loop`) with `-sm layer -ts 1/1` otherwise puts its weights on one card and fails with "failed to allocate buffer for kv cache". Drop when #33058 is merged. |
+| `250f597a8` | llama : split looped models by the layers that hold weights | [#33058](https://github.com/ggml-org/llama.cpp/pull/33058), open (tested on 2 GPUs: [comment](https://github.com/ggml-org/llama.cpp/pull/33058#issuecomment-7495791559)) | Inkling 2 (`inkling2_loop`) with `-sm layer -ts 1/1` otherwise puts its weights on one card and fails with "failed to allocate buffer for kv cache". Since the `5b90097e9` merge, `llama_model_n_layer_offload()` (upstream's, added for GLM-5.4 `layer_reuse`) returns our count of layers that hold weights; `6ae0f2a25` keeps `load_tensors` giving a device to every cache slot. Drop when #33058 is merged. |
 | `927a479a1` | devops : ROCm 10.1 `-full` base for the ROCm image; `LLAMA_BUILD_TESTS` build arg | ours, not proposed | The default ROCm 7.2.1 image finds no GPU on ROCm 10.x hosts. ROCm 7.12+ (TheRock) dev images are tagged `-full`. Build with `--build-arg ROCM_VERSION=10.2.0 --build-arg AMDGPU_VERSION=10.2.0` for ROCm 10.2. |
 
 ## Not carried, because mainline has it
@@ -49,6 +49,18 @@ We run ROCm 10.2. Run the binaries on a ROCm runtime of the same version as the 
 ## Validation
 
 Each release is checked on both cards before use: full `test-backend-ops` on each card, `test-llama-archs` for the architectures we run, a replay of real requests against the previous build, and a smoke test of every model.
+
+### `5b90097e9` + patches, 2026-12-28 (ROCm 10.2)
+
+Same hardware. 87 upstream commits, among them GLM-5.4 text support (#35707) and the disk-backed MoE host cache (#33248). The first build of this merge failed `test-llama-archs` (`inkling2_loop`: `GGML_ASSERT(device)` in the KV cache, cache slots without a device); fixed in `6ae0f2a25`.
+
+| Check | Result |
+|---|---|
+| `test-backend-ops`, each card | 25647 / 25648. The one failure is the `MUL_MAT(f16, m=16, n=2105344, k=32)` precision case described below (ERR 0.0043 > 0.0005) |
+| `test-llama-archs` | passes |
+| Qwen4-35B-A3B UD-IQ4_XS, 320K pool, MTP, 6 slots, replay of 51 real requests | 279 s, 0 errors (previous build, same session: 282 s) |
+| Muse Glimmer 1.5 30B UD-Q4_K_XL, 786K pool | loads and answers |
+| 16 models | all load and answer, images and OCR correct |
 
 ### `122db2b14` + patches, 2026-12-23 (ROCm 10.2)
 
